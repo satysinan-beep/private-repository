@@ -1,4 +1,8 @@
 plugins { id 'com.android.application' }
+
+def verCode = (project.findProperty('verCode') ?: '2').toInteger()
+def verName = project.findProperty('verName') ?: '1.1'
+
 android {
     namespace 'bd.edu.gmaam.app'
     compileSdk 34
@@ -6,10 +10,23 @@ android {
         applicationId "bd.edu.gmaam.app"
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName "1.1"
+        versionCode verCode
+        versionName verName
     }
-    buildTypes { release { minifyEnabled false } }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_PATH') ?: 'release.keystore')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
