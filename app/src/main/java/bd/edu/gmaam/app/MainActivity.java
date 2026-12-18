@@ -2,7 +2,9 @@ package bd.edu.gmaam.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.net.ConnectivityManager;
@@ -26,11 +28,19 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://www.gmadedu.com";
     private static final String PHONE = "tel:01819076263";
     private static final String MAP = "https://maps.google.com/?cid=12004880743075015896";
+    private static final String UPDATE_API =
+        "https://api.github.com/repos/satysinan-beep/private-repository/releases/latest";
     private static final int GREEN = 0xFF0F6B45;
     private static final int REQ_FILE = 1;
     private static final int REQ_CAM = 2;
@@ -194,6 +204,47 @@ public class MainActivity extends Activity {
         });
 
         if (b != null) web.restoreState(b); else web.loadUrl(HOME);
+
+        if (b == null) checkForUpdate();
+    }
+
+    private void checkForUpdate() {
+        new Thread(() -> {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                int current = pi.versionCode;
+
+                HttpURLConnection c = (HttpURLConnection) new URL(UPDATE_API).openConnection();
+                c.setRequestProperty("User-Agent", "gmaam-app");
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                if (c.getResponseCode() != 200) return;
+                BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+
+                JSONObject o = new JSONObject(sb.toString());
+                String tag = o.optString("tag_name", "v0").replaceAll("[^0-9]", "");
+                int latest = tag.isEmpty() ? 0 : Integer.parseInt(tag);
+                JSONArray assets = o.optJSONArray("assets");
+                if (latest <= current || assets == null || assets.length() == 0) return;
+                final String url = assets.getJSONObject(0).getString("browser_download_url");
+
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    new AlertDialog.Builder(this)
+                        .setTitle("নতুন আপডেট আছে")
+                        .setMessage("অ্যাপের নতুন সংস্করণ পাওয়া গেছে। এখনই আপডেট করতে চান?")
+                        .setPositiveButton("আপডেট করুন", (d, w) ->
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))))
+                        .setNegativeButton("পরে", null)
+                        .show();
+                });
+            } catch (Exception ignored) { }
+        }).start();
     }
 
     @Override
